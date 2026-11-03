@@ -1,5 +1,7 @@
 import { getAugust2026ShiftMembers } from '../config/august-2026-operator-shifts';
 import { getJuly2026ShiftMembers } from '../config/july-2026-operator-shifts';
+import { OCTOBER_2026_OPERATOR_NAME_ALIASES } from '../config/october-2026-operator-name-aliases';
+import { getOctober2026ShiftMembers } from '../config/october-2026-operator-shifts';
 import { SEPTEMBER_2026_OPERATOR_NAME_ALIASES } from '../config/september-2026-operator-name-aliases';
 import { getSeptember2026ShiftMembers } from '../config/september-2026-operator-shifts';
 import { OPERATOR_NAME_ALIASES } from '../config/operator-name-aliases';
@@ -10,6 +12,7 @@ import { areShortNameTokensContained, normalizePersonName } from '../utils/norma
 const isJuly2026 = (meta: DatasetMeta | null) => meta?.year === 2026 && meta.month === 7;
 const isAugust2026 = (meta: DatasetMeta | null) => meta?.year === 2026 && meta.month === 8;
 const isSeptember2026 = (meta: DatasetMeta | null) => meta?.year === 2026 && meta.month === 9;
+const isOctober2026 = (meta: DatasetMeta | null) => meta?.year === 2026 && meta.month === 10;
 
 const toDisplayNameFromNormalizedKey = (normalizedName: string) =>
   normalizedName
@@ -22,10 +25,17 @@ const getPeriodMembers = (meta: DatasetMeta | null) => {
   if (isJuly2026(meta)) return getJuly2026ShiftMembers();
   if (isAugust2026(meta)) return getAugust2026ShiftMembers();
   if (isSeptember2026(meta)) return getSeptember2026ShiftMembers();
+  if (isOctober2026(meta)) return getOctober2026ShiftMembers();
   return [];
 };
 
-const getPeriodAliases = (meta: DatasetMeta | null) => (isSeptember2026(meta) ? { ...OPERATOR_NAME_ALIASES, ...SEPTEMBER_2026_OPERATOR_NAME_ALIASES } : OPERATOR_NAME_ALIASES);
+const getPeriodAliases = (meta: DatasetMeta | null) => {
+  if (isOctober2026(meta)) {
+    return { ...OPERATOR_NAME_ALIASES, ...SEPTEMBER_2026_OPERATOR_NAME_ALIASES, ...OCTOBER_2026_OPERATOR_NAME_ALIASES };
+  }
+  if (isSeptember2026(meta)) return { ...OPERATOR_NAME_ALIASES, ...SEPTEMBER_2026_OPERATOR_NAME_ALIASES };
+  return OPERATOR_NAME_ALIASES;
+};
 
 const findUniqueByNormalizedName = (normalizedName: string, members: ShiftMember[]) => {
   const candidates = members.filter((member) => member.normalizedName === normalizedName);
