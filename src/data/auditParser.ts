@@ -177,8 +177,17 @@ export const parseAuditWorkbook = (buffer: ArrayBuffer, meta: DatasetMeta): Audi
   const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
   const sheetName = selectAuditSheetName(workbook, meta);
   const sheet = workbook.Sheets[sheetName];
-  const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: null, blankrows: false });
-  const { headers, headerRowIndex } = mapHeaders(rows);
+  const sheetRange = XLSX.utils.decode_range(sheet['!ref'] ?? 'A1');
+  const headerRows = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    defval: null,
+    blankrows: false,
+    range: {
+      s: sheetRange.s,
+      e: { r: Math.min(sheetRange.e.r, sheetRange.s.r + HEADER_SEARCH_LIMIT - 1), c: sheetRange.e.c },
+    },
+  });
+  const { headers, headerRowIndex } = mapHeaders(headerRows);
   const missingHeaders = Object.entries(headers)
     .filter(([key, index]) => index < 0 && !isOptionalHeaderForPeriod(key as HeaderKey, meta))
     .map(([key]) => REQUIRED_HEADERS[key as HeaderKey]);
@@ -187,8 +196,20 @@ export const parseAuditWorkbook = (buffer: ArrayBuffer, meta: DatasetMeta): Audi
     throw new Error(`El archivo no contiene todos los encabezados requeridos en la fila 2: ${missingHeaders.join(', ')}.`);
   }
 
+  // Algunos Excel tienen decenas de columnas vacías al final. Limitar la lectura a
+  // las columnas efectivamente usadas reduce de forma importante el trabajo inicial.
+  const lastDataColumn = Math.max(...Object.values(headers).filter((index) => index >= 0));
+  const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
+    header: 1,
+    defval: null,
+    blankrows: false,
+    range: {
+      s: { r: sheetRange.s.r + headerRowIndex + 1, c: sheetRange.s.c },
+      e: { r: sheetRange.e.r, c: lastDataColumn },
+    },
+  });
+
   const records = rows
-    .slice(headerRowIndex + 1)
     .filter((row) => !isEmptyRow(row))
     .map((row) => toRecord(row, headers))
     .filter((record): record is AuditRecord => Boolean(record));

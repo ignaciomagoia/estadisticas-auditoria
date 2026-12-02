@@ -33,7 +33,8 @@ export const useAuditDataset = (): AuditDatasetState => {
       .then((loadedPeriods) => {
         if (cancelled) return;
         setPeriods(loadedPeriods);
-        setSelectedPeriodId((current) => current || loadedPeriods[0]?.id || '');
+        // Abrir el período más reciente evita descargar y procesar un Excel histórico al iniciar.
+        setSelectedPeriodId((current) => current || loadedPeriods[loadedPeriods.length - 1]?.id || '');
       })
       .catch((error: Error) => {
         if (!cancelled) setPeriodsError(error.message);

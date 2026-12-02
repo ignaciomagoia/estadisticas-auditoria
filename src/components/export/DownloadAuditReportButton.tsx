@@ -1,8 +1,11 @@
-import { BlobProvider } from '@react-pdf/renderer';
 import { Download } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { AuditReportDocument } from '../../pdf/AuditReportDocument';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AuditReportData, AuditReportPayload } from '../../pdf/audit-report-types';
+
+type PdfRenderer = {
+  BlobProvider: typeof import('@react-pdf/renderer').BlobProvider;
+  AuditReportDocument: typeof import('../../pdf/AuditReportDocument').AuditReportDocument;
+};
 
 interface DownloadAuditReportButtonProps {
   report: AuditReportPayload | null;
@@ -35,58 +38,107 @@ const getReportRenderKey = (report: AuditReportData) =>
     report.shiftPages?.reasonsBySelectedShift.map((reason) => `${reason.label}:${reason.count}`).join('|') ?? '',
   ].join('::');
 
+const PdfPreparation = ({
+  blob,
+  loading,
+  error,
+  fileName,
+  onComplete,
+  onError,
+}: {
+  blob: Blob | null;
+  loading: boolean;
+  error: Error | null;
+  fileName: string;
+  onComplete: () => void;
+  onError: () => void;
+}) => {
+  const hasDownloaded = useRef(false);
+
+  useEffect(() => {
+    if (error) {
+      onError();
+      return;
+    }
+    if (!blob || hasDownloaded.current) return;
+    hasDownloaded.current = true;
+    downloadBlob(blob, fileName);
+    onComplete();
+  }, [blob, error, fileName, onComplete, onError]);
+
+  return (
+    <button
+      type="button"
+      disabled
+      aria-label="Descargar informe PDF"
+      className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm opacity-50"
+    >
+      <Download size={16} />
+      {loading ? 'Generando informe...' : 'Preparando descarga...'}
+    </button>
+  );
+};
+
 export const DownloadAuditReportButton = ({ report, fileName, disabled = false }: DownloadAuditReportButtonProps) => {
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [preparationId, setPreparationId] = useState(0);
+  const [pdfRenderer, setPdfRenderer] = useState<PdfRenderer | null>(null);
 
   const reportDocumentData: AuditReportData | null = useMemo(
     () => (report ? { ...report, generatedAt: new Date() } : null),
     [report],
   );
 
-  if (!reportDocumentData) {
-    return (
-      <div className="flex flex-col items-end gap-1">
-        <button
-          type="button"
-          disabled
-          aria-label="Descargar informe PDF"
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm opacity-50"
-        >
-          <Download size={16} />
-          Descargar PDF
-        </button>
-      </div>
-    );
-  }
+  const BlobProvider = pdfRenderer?.BlobProvider;
+  const AuditReportDocument = pdfRenderer?.AuditReportDocument;
+
+  const prepareDownload = async () => {
+    setDownloadError(null);
+    try {
+      const [{ BlobProvider: loadedBlobProvider }, { AuditReportDocument: loadedDocument }] = await Promise.all([
+        import('@react-pdf/renderer'),
+        import('../../pdf/AuditReportDocument'),
+      ]);
+      setPdfRenderer({ BlobProvider: loadedBlobProvider, AuditReportDocument: loadedDocument });
+      setPreparationId((current) => current + 1);
+    } catch {
+      setDownloadError('No se pudo cargar el generador de PDF. Intentalo nuevamente.');
+    }
+  };
 
   return (
-    <BlobProvider key={getReportRenderKey(reportDocumentData)} document={<AuditReportDocument report={reportDocumentData} />}>
-      {({ blob, loading, error }) => {
-        const isDisabled = disabled || loading || !blob || Boolean(error);
-
-        return (
-          <div className="flex flex-col items-end gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                setDownloadError(null);
-                if (!blob) {
-                  setDownloadError('No se pudo preparar el informe. Intentalo nuevamente.');
-                  return;
-                }
-                downloadBlob(blob, fileName);
+    <div className="flex flex-col items-end gap-1">
+      {reportDocumentData && preparationId > 0 && BlobProvider && AuditReportDocument ? (
+        <BlobProvider key={`${getReportRenderKey(reportDocumentData)}-${preparationId}`} document={<AuditReportDocument report={reportDocumentData} />}>
+          {({ blob, loading, error }) => (
+            <PdfPreparation
+              blob={blob}
+              loading={loading}
+              error={error}
+              fileName={fileName}
+              onComplete={() => setPreparationId(0)}
+              onError={() => {
+                setDownloadError('No se pudo generar el informe PDF.');
+                setPreparationId(0);
               }}
-              disabled={isDisabled}
-              aria-label="Descargar informe PDF"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Download size={16} />
-              {loading ? 'Generando informe...' : 'Descargar PDF'}
-            </button>
-            {error || downloadError ? <p className="text-xs text-rose-700">{downloadError ?? 'No se pudo generar el informe PDF.'}</p> : null}
-          </div>
-        );
-      }}
-    </BlobProvider>
+            />
+          )}
+        </BlobProvider>
+      ) : (
+        <>
+          <button
+            type="button"
+            onClick={prepareDownload}
+            disabled={disabled || !reportDocumentData}
+            aria-label="Descargar informe PDF"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download size={16} />
+            Descargar PDF
+          </button>
+        </>
+      )}
+      {downloadError ? <p className="text-xs text-rose-700">{downloadError}</p> : null}
+    </div>
   );
 };

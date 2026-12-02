@@ -1,8 +1,8 @@
 import { getAugust2026ShiftRoster } from '../config/august-2026-operator-shifts';
 import { getJuly2026ShiftRoster } from '../config/july-2026-operator-shifts';
 import { getOctober2026ShiftRoster } from '../config/october-2026-operator-shifts';
+import { getNovember2026ShiftRoster } from '../config/november-2026-operator-shifts';
 import { getSeptember2026ShiftRoster } from '../config/september-2026-operator-shifts';
-import { parseShiftRosterWorkbook } from '../data/shiftRosterParser';
 import type { ShiftRoster } from '../domain/shift-types';
 import type { DatasetMeta } from '../types/audit';
 
@@ -12,6 +12,7 @@ const isJuly2026 = (period: DatasetMeta | null) => period?.year === 2026 && peri
 const isAugust2026 = (period: DatasetMeta | null) => period?.year === 2026 && period.month === 8;
 const isSeptember2026 = (period: DatasetMeta | null) => period?.year === 2026 && period.month === 9;
 const isOctober2026 = (period: DatasetMeta | null) => period?.year === 2026 && period.month === 10;
+const isNovember2026 = (period: DatasetMeta | null) => period?.year === 2026 && period.month === 11;
 
 const loadLegacyShiftRoster = async (): Promise<ShiftRoster> => {
   const response = await fetch(LEGACY_SHIFT_ROSTER_PATH);
@@ -20,6 +21,7 @@ const loadLegacyShiftRoster = async (): Promise<ShiftRoster> => {
   }
 
   const buffer = await response.arrayBuffer();
+  const { parseShiftRosterWorkbook } = await import('../data/shiftRosterParser');
   return parseShiftRosterWorkbook(buffer);
 };
 
@@ -28,5 +30,6 @@ export const loadShiftRoster = async (period: DatasetMeta | null): Promise<Shift
   if (isAugust2026(period)) return getAugust2026ShiftRoster();
   if (isSeptember2026(period)) return getSeptember2026ShiftRoster();
   if (isOctober2026(period)) return getOctober2026ShiftRoster();
+  if (isNovember2026(period)) return getNovember2026ShiftRoster();
   return loadLegacyShiftRoster();
 };
