@@ -6,6 +6,7 @@ const TARGET_SHEET = 'POR TURNO';
 
 const detectShift = (row: unknown[]): ShiftCode | null => {
   const rowText = row.map((cell) => String(cell ?? '')).join(' ');
+  if (/GUARDIAS\s+(LARGAS|911)/i.test(rowText)) return 'GL';
   const match = rowText.match(/TURNO\s+(GL|[A-G])/i);
   if (!match?.[1]) return null;
   const shift = match[1].toUpperCase();

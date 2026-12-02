@@ -19,9 +19,9 @@ const NAMES_BY_SHIFT: Record<ShiftCode, readonly string[]> = {
     'MARESU Anahi', 'OCHOA Ruben', 'VARELA Yesica Belen', 'MARTINEZ Bruno Noe', 'MORETTA Romina', 'CLAUSICH Agustina Selene', 'ANTUNEZ Luciana Magali', 'MOYANO Melania Ruth', 'MALDONADO Sol', 'CHIARAVIGLIO Lautaro', 'HERNANDEZ Joaquin', 'RODRIGUEZ HURTADO Angeles', 'VAZQUEZ Victor Alejandro', 'LOPEZ Mariela Carla', 'AGUIRRE Julieta', 'QUEVEDO Camila', 'MONTAÑO Alexander Rodrigo', 'VEGA Yamila Andrea', 'BARRIONUEVO Facundo', 'CABRAL Agostina Elizabeth', 'FARIAS QUINTEROS NANCY', 'GONZALEZ Daniela', 'OVIEDO Milagros', 'ABREGO ESPINOZA Yazmin Oriana', 'BARRIONUEVO Franco',
   ],
   F: [
-    'DAMARIS Belen', 'MORENO Walter Omar', 'AGUIRRE Jose Gabriel', 'CHINGOLO Alma Valentina', 'ESCUDERO Lara Michelle', 'LAZARTE Pablo', 'BARRERA Elodina', 'OLIVERA Alan Victor', 'MANSUTTI Daiana', 'LOPEZ Yesica Andrea', 'RIBAUDO Sergio', 'ARAYA Noelia Alejandra', 'GUTIERREZ Nicolle', 'REPISO Santiago', 'CORREA Mayra Antonella', 'ESCALZO Paola Ines', 'CHAVEZ MILAN Antonella', 'BOSIO David Hector', 'BAIGORRIA Delia Susana', 'TORRES LEDEZMA Martina Sofia', 'LEIVA Isabel del Valle', 'GOMEZ MONDEL Benjamin', 'PEREZ Carla', 'ALBARO Julian', 'GATICA Barbara Mayra', 'ACOSTA Abril Azul', 'DIAZ María Fernanda', 'MOLINA Dafne Aylen', 'FARIAS Dante Ismael', 'SEGURA Nadia Rocio', 'BUSTAMANTE Luca', 'CASTRO CROWDER LARA', 'GUTIERREZ Erica Rocio', 'ROLDAN Constanza Lourdes', 'ARREGUEZ COSTA Malena',
+    'DAMARIS Belen', 'MORENO Walter Omar', 'AGUIRRE Jose Gabriel', 'CHINGOLO Alma Valentina', 'ESCUDERO Lara Michelle', 'LAZARTE Pablo', 'BARRERA Elodina', 'OLIVERA Alan Victor', 'MANSUTTI Daiana', 'LOPEZ Yesica Andrea', 'RIBAUDO Sergio', 'ARAYA Noelia Alejandra', 'GUTIERREZ Nicolle', 'REPISO Santiago', 'CORREA Mayra Antonella', 'ESCALZO Paola Ines', 'CHAVEZ MILAN Antonella', 'BOSIO David Hector', 'BAIGORRIA Delia Susana', 'TORRES LEDEZMA Martina Sofia', 'LEIVA Isabel del Valle', 'GOMEZ MONDEL Benjamin', 'PEREZ Carla', 'ALBARO Julian', 'GATICA Barbara Mayra', 'ACOSTA Abril Azul', 'DIAZ María Fernanda', 'MOLINA Dafne Aylen',
   ],
-  GL: [],
+  GL: ['FARIAS Dante Ismael', 'SEGURA Nadia Rocio', 'BUSTAMANTE Luca', 'CASTRO CROWDER LARA', 'GUTIERREZ Erica Rocio', 'ROLDAN Constanza Lourdes', 'ARREGUEZ COSTA Malena'],
 };
 
 export const NOVEMBER_2026_OPERATOR_SHIFTS: Record<string, ShiftCode> = Object.fromEntries(
