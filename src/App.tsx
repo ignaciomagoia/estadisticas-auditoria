@@ -11,6 +11,7 @@ import { attachShiftsToAuditRecords, matchOperatorsToShifts } from './data/opera
 import { filterRecordsByWeek, formatWeekPeriod, getWeekPeriods } from './domain/week-periods';
 import { applyCompatibleOperatorFiltersForShifts, applyShiftFilters, EMPTY_SHIFT_FILTERS, getShiftKpis, getShiftSummaries, type ShiftFilterState } from './domain/shift-metrics';
 import { useAuditDataset } from './hooks/useAuditDataset';
+import { useWeeklyAuditContext } from './hooks/useWeeklyAuditContext';
 import { useShiftRoster } from './hooks/useShiftRoster';
 import { applyAuditFilters, applyAuditFiltersWithoutAction, EMPTY_FILTERS } from './services/filterService';
 import { getKpiSummary, getOperatorSummaries } from './services/metricsService';
@@ -68,7 +69,16 @@ const App = () => {
   const [shiftFilters, setShiftFilters] = useState<ShiftFilterState>(EMPTY_SHIFT_FILTERS);
 
   const datasetRecords = dataset?.records ?? [];
-  const weekPeriods = useMemo(() => getWeekPeriods(datasetRecords), [datasetRecords]);
+  const { datasets: adjacentWeeklyDatasets, isLoading: isWeeklyContextLoading } = useWeeklyAuditContext(selectedPeriod, periods, analysisMode === 'weekly');
+  const weeklyContextRecords = useMemo(
+    () => [...datasetRecords, ...adjacentWeeklyDatasets.flatMap((adjacentDataset) => adjacentDataset.records)],
+    [adjacentWeeklyDatasets, datasetRecords],
+  );
+  const selectedPeriodWeekIds = useMemo(() => new Set(getWeekPeriods(datasetRecords).map((week) => week.id)), [datasetRecords]);
+  const weekPeriods = useMemo(
+    () => getWeekPeriods(weeklyContextRecords).filter((week) => selectedPeriodWeekIds.has(week.id)),
+    [selectedPeriodWeekIds, weeklyContextRecords],
+  );
 
   useEffect(() => {
     setSelectedWeekId((current) => (weekPeriods.some((week) => week.id === current) ? current : weekPeriods[0]?.id ?? ''));
@@ -76,8 +86,8 @@ const App = () => {
 
   const activeWeek = useMemo(() => weekPeriods.find((week) => week.id === selectedWeekId) ?? null, [selectedWeekId, weekPeriods]);
   const allRecords = useMemo(
-    () => (analysisMode === 'weekly' && activeWeek ? filterRecordsByWeek(datasetRecords, activeWeek.id) : datasetRecords),
-    [activeWeek, analysisMode, datasetRecords],
+    () => (analysisMode === 'weekly' && activeWeek ? filterRecordsByWeek(weeklyContextRecords, activeWeek.id) : datasetRecords),
+    [activeWeek, analysisMode, datasetRecords, weeklyContextRecords],
   );
   const filteredRecords = useMemo(() => applyAuditFilters(allRecords, filters), [allRecords, filters]);
   const rankingRecords = useMemo(() => applyAuditFiltersWithoutAction(allRecords, filters), [allRecords, filters]);
@@ -165,6 +175,7 @@ const App = () => {
     viewMode,
   ]);
   const pdfFileName = `informe-auditorias-${slugify(periodLabel)}-${viewMode === 'operators' ? 'operadores' : 'turnos'}.pdf`;
+  const isDashboardLoading = isLoading || (analysisMode === 'weekly' && isWeeklyContextLoading);
 
   const handleExecutiveShiftFiltersChange = (nextFilters: ShiftFilterState) => {
     setShiftFilters(nextFilters);
@@ -280,12 +291,12 @@ const App = () => {
           <DownloadAuditReportButton
             report={auditReportPayload}
             fileName={pdfFileName}
-            disabled={isLoading || Boolean(error) || !auditReportPayload}
+            disabled={isDashboardLoading || Boolean(error) || !auditReportPayload}
           />
         }
       />
 
-      {isLoading ? (
+      {isDashboardLoading ? (
         <section className="flex min-h-96 items-center justify-center rounded-lg border border-slate-200 bg-white">
           <div className="flex items-center gap-3 text-slate-600">
             <Loader2 className="animate-spin" size={22} />
