@@ -6,7 +6,9 @@ import { PageShell } from './components/layout/PageShell';
 import { DashboardModeSelector, type DashboardDisplayMode } from './components/views/DashboardModeSelector';
 import { DetailedAnalysisView } from './components/views/DetailedAnalysisView';
 import { ExecutiveSummaryView } from './components/views/ExecutiveSummaryView';
+import { WeeklyPeriodSelector } from './components/weekly/WeeklyPeriodSelector';
 import { attachShiftsToAuditRecords, matchOperatorsToShifts } from './data/operator-shift-matcher';
+import { filterRecordsByWeek, formatWeekPeriod, getWeekPeriods } from './domain/week-periods';
 import { applyCompatibleOperatorFiltersForShifts, applyShiftFilters, EMPTY_SHIFT_FILTERS, getShiftKpis, getShiftSummaries, type ShiftFilterState } from './domain/shift-metrics';
 import { useAuditDataset } from './hooks/useAuditDataset';
 import { useShiftRoster } from './hooks/useShiftRoster';
@@ -17,7 +19,7 @@ import type { OperatorShiftMatchReport } from './domain/shift-types';
 import { buildOperatorAuditReportPayload, buildShiftAuditReportPayload } from './pdf/audit-report-data';
 
 type ViewMode = 'operators' | 'shifts';
-type AnalysisMode = 'monthly' | 'compare';
+type AnalysisMode = 'monthly' | 'weekly' | 'compare';
 
 const isDashboardDisplayMode = (value: string | null): value is DashboardDisplayMode => value === 'executive' || value === 'detailed';
 
@@ -61,10 +63,22 @@ const App = () => {
   const [minimumAudits, setMinimumAudits] = useState(10);
   const [viewMode, setViewMode] = useState<ViewMode>('operators');
   const [analysisMode, setAnalysisMode] = useState<AnalysisMode>('monthly');
+  const [selectedWeekId, setSelectedWeekId] = useState('');
   const [dashboardMode, setDashboardMode] = useState<DashboardDisplayMode>(getInitialDashboardMode);
   const [shiftFilters, setShiftFilters] = useState<ShiftFilterState>(EMPTY_SHIFT_FILTERS);
 
-  const allRecords = dataset?.records ?? [];
+  const datasetRecords = dataset?.records ?? [];
+  const weekPeriods = useMemo(() => getWeekPeriods(datasetRecords), [datasetRecords]);
+
+  useEffect(() => {
+    setSelectedWeekId((current) => (weekPeriods.some((week) => week.id === current) ? current : weekPeriods[0]?.id ?? ''));
+  }, [weekPeriods]);
+
+  const activeWeek = useMemo(() => weekPeriods.find((week) => week.id === selectedWeekId) ?? null, [selectedWeekId, weekPeriods]);
+  const allRecords = useMemo(
+    () => (analysisMode === 'weekly' && activeWeek ? filterRecordsByWeek(datasetRecords, activeWeek.id) : datasetRecords),
+    [activeWeek, analysisMode, datasetRecords],
+  );
   const filteredRecords = useMemo(() => applyAuditFilters(allRecords, filters), [allRecords, filters]);
   const rankingRecords = useMemo(() => applyAuditFiltersWithoutAction(allRecords, filters), [allRecords, filters]);
   const kpis = useMemo(() => getKpiSummary(filteredRecords), [filteredRecords]);
@@ -88,12 +102,14 @@ const App = () => {
   const shiftKpisForReport = useMemo(() => getShiftKpis(filteredShiftRecordsForReport), [filteredShiftRecordsForReport]);
   const shiftSummariesForReport = useMemo(() => getShiftSummaries(filteredShiftRecordsForReport), [filteredShiftRecordsForReport]);
   const isShiftViewDisabled = isRosterLoading || Boolean(rosterError) || !roster;
-  const periodLabel = dataset?.meta.monthLabel ?? selectedPeriod?.monthLabel ?? 'Periodo';
+  const monthLabel = dataset?.meta.monthLabel ?? selectedPeriod?.monthLabel ?? 'Periodo';
+  const periodLabel = analysisMode === 'weekly' && activeWeek ? `${monthLabel} - ${formatWeekPeriod(activeWeek)}` : monthLabel;
   const viewLabel = analysisMode === 'compare' ? 'Comparacion' : viewMode === 'operators' ? 'Operadores' : 'Turnos';
   const filtersSummary = useMemo(() => {
     if (analysisMode === 'compare') return [];
     if (viewMode === 'operators') {
       return formatFilterSummary([
+        ['Semana', analysisMode === 'weekly' ? activeWeek ? formatWeekPeriod(activeWeek) : '' : ''],
         ['Operador', filters.operator],
         ['Auditor', filters.auditor],
         ['Accion', filters.action],
@@ -107,7 +123,7 @@ const App = () => {
       ['Sistema', effectiveShiftFilters.affectedSystem],
       ['Motivo', effectiveShiftFilters.correctionReason],
     ]);
-  }, [analysisMode, effectiveShiftFilters, filters, viewMode]);
+  }, [activeWeek, analysisMode, effectiveShiftFilters, filters, viewMode]);
   const auditReportPayload = useMemo(() => {
     if (analysisMode === 'compare') return null;
     if (viewMode === 'operators') {
@@ -289,6 +305,7 @@ const App = () => {
         </section>
       ) : (
         <div className="grid min-w-0 max-w-full gap-6">
+          {analysisMode === 'weekly' ? <WeeklyPeriodSelector weeks={weekPeriods} selectedWeekId={selectedWeekId} onChange={setSelectedWeekId} /> : null}
           {dashboardMode === 'executive' && analysisMode === 'monthly' ? (
             <ExecutiveSummaryView
               periodLabel={periodLabel}

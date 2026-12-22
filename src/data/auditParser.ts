@@ -20,10 +20,27 @@ type HeaderKey = keyof typeof REQUIRED_HEADERS;
 
 const OPTIONAL_HEADERS_FROM_SEPTEMBER_2026: HeaderKey[] = ['sourceMedium', 'affectedSystem'];
 
+// Algunos acumulados de diciembre se exportan sin la fila de títulos, pero con
+// el mismo orden de ocho columnas que el esquema reducido de septiembre.
+const HEADERLESS_REDUCED_SCHEMA: Record<HeaderKey, number> = {
+  date: 0,
+  auditor: 1,
+  eventId: 2,
+  sourceMedium: -1,
+  operator: 3,
+  delaySae: 4,
+  action: 5,
+  affectedSystem: -1,
+  correctionReason: 6,
+  additionalNotes: 7,
+};
+
 const supportsReducedSchema = (meta: DatasetMeta) =>
   meta.year !== undefined && meta.month !== undefined && (meta.year > 2026 || (meta.year === 2026 && meta.month >= 9));
 
 const isOptionalHeaderForPeriod = (key: HeaderKey, meta: DatasetMeta) => supportsReducedSchema(meta) && OPTIONAL_HEADERS_FROM_SEPTEMBER_2026.includes(key);
+
+const supportsHeaderlessReducedSchema = (meta: DatasetMeta) => meta.year !== undefined && meta.month !== undefined && (meta.year > 2026 || (meta.year === 2026 && meta.month >= 12));
 
 const HEADER_MATCHES: Record<HeaderKey, string[]> = {
   date: ['fecha'],
@@ -103,19 +120,28 @@ const parseDelay = (value: unknown): number | null => {
   return Number.isFinite(numeric) ? numeric : null;
 };
 
-const parseDate = (value: unknown): Date | null => {
-  if (value instanceof Date && !Number.isNaN(value.getTime())) return value;
+const normalizeDateForPeriod = (date: Date, meta: DatasetMeta) => {
+  // Corrige años incompletos, por ejemplo "07/12/0206", que aparecen en
+  // algunos acumulados manuales del período actual.
+  if (meta.year && meta.month && date.getFullYear() < 1000 && date.getMonth() + 1 === meta.month) {
+    return new Date(meta.year, date.getMonth(), date.getDate());
+  }
+  return date;
+};
+
+const parseDate = (value: unknown, meta: DatasetMeta): Date | null => {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return normalizeDateForPeriod(value, meta);
   if (typeof value === 'number') {
     const parsed = XLSX.SSF.parse_date_code(value);
     if (!parsed) return null;
-    return new Date(parsed.y, parsed.m - 1, parsed.d);
+    return normalizeDateForPeriod(new Date(parsed.y, parsed.m - 1, parsed.d), meta);
   }
   const text = normalizeText(value);
   if (!text) return null;
   const [day, month, year] = text.split(/[/-]/).map(Number);
-  if (day && month && year) return new Date(year, month - 1, day);
+  if (day && month && year) return normalizeDateForPeriod(new Date(year, month - 1, day), meta);
   const fallback = new Date(text);
-  return Number.isNaN(fallback.getTime()) ? null : fallback;
+  return Number.isNaN(fallback.getTime()) ? null : normalizeDateForPeriod(fallback, meta);
 };
 
 const isEmptyRow = (row: unknown[]) => row.every((cell) => normalizeText(cell) === null);
@@ -149,9 +175,15 @@ const mapHeaders = (rows: unknown[][]) => {
   };
 };
 
-const toRecord = (row: unknown[], headers: Record<HeaderKey, number>): AuditRecord | null => {
+const isLikelyHeaderlessReducedSchema = (rows: unknown[][], meta: DatasetMeta) => {
+  const sample = rows.find((row) => !isEmptyRow(row));
+  if (!sample) return false;
+  return Boolean(parseDate(sample[0], meta) && normalizeText(sample[1]) && normalizeText(sample[2]) && normalizeText(sample[3]) && normalizeAction(sample[5]));
+};
+
+const toRecord = (row: unknown[], headers: Record<HeaderKey, number>, meta: DatasetMeta): AuditRecord | null => {
   const value = (key: HeaderKey) => row[headers[key]];
-  const date = parseDate(value('date'));
+  const date = parseDate(value('date'), meta);
   const auditor = normalizeName(value('auditor'));
   const eventId = normalizeText(value('eventId'));
   const operator = normalizeName(value('operator'));
@@ -187,7 +219,10 @@ export const parseAuditWorkbook = (buffer: ArrayBuffer, meta: DatasetMeta): Audi
       e: { r: Math.min(sheetRange.e.r, sheetRange.s.r + HEADER_SEARCH_LIMIT - 1), c: sheetRange.e.c },
     },
   });
-  const { headers, headerRowIndex } = mapHeaders(headerRows);
+  const mappedHeaders = mapHeaders(headerRows);
+  const usesHeaderlessReducedSchema = countMappedHeaders(mappedHeaders.headers) === 0 && supportsHeaderlessReducedSchema(meta) && isLikelyHeaderlessReducedSchema(headerRows, meta);
+  const headers = usesHeaderlessReducedSchema ? HEADERLESS_REDUCED_SCHEMA : mappedHeaders.headers;
+  const headerRowIndex = usesHeaderlessReducedSchema ? -1 : mappedHeaders.headerRowIndex;
   const missingHeaders = Object.entries(headers)
     .filter(([key, index]) => index < 0 && !isOptionalHeaderForPeriod(key as HeaderKey, meta))
     .map(([key]) => REQUIRED_HEADERS[key as HeaderKey]);
@@ -211,7 +246,7 @@ export const parseAuditWorkbook = (buffer: ArrayBuffer, meta: DatasetMeta): Audi
 
   const records = rows
     .filter((row) => !isEmptyRow(row))
-    .map((row) => toRecord(row, headers))
+    .map((row) => toRecord(row, headers, meta))
     .filter((record): record is AuditRecord => Boolean(record));
 
   const lastUpdated = records.reduce<Date | null>((latest, record) => {

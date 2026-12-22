@@ -15,7 +15,7 @@ import type { OperatorShiftMatchReport, ShiftAuditRecord } from '../../domain/sh
 import type { AuditRecord, DatasetMeta, FilterState, KpiSummary, OperatorSummary } from '../../types/audit';
 
 interface DetailedAnalysisViewProps {
-  analysisMode: 'monthly' | 'compare';
+  analysisMode: 'monthly' | 'weekly' | 'compare';
   viewMode: 'operators' | 'shifts';
   periods: DatasetMeta[];
   allRecords: AuditRecord[];

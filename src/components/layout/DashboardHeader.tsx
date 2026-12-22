@@ -9,8 +9,8 @@ interface DashboardHeaderProps {
   onPeriodChange: (periodId: string) => void;
   viewMode: 'operators' | 'shifts';
   onViewModeChange: (mode: 'operators' | 'shifts') => void;
-  analysisMode: 'monthly' | 'compare';
-  onAnalysisModeChange: (mode: 'monthly' | 'compare') => void;
+  analysisMode: 'monthly' | 'weekly' | 'compare';
+  onAnalysisModeChange: (mode: 'monthly' | 'weekly' | 'compare') => void;
   isShiftViewDisabled?: boolean;
   modeSelector?: ReactNode;
   exportButton?: ReactNode;
@@ -63,6 +63,13 @@ export const DashboardHeader = ({
             className={`rounded px-3 py-2 text-sm font-medium transition ${analysisMode === 'monthly' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'}`}
           >
             Vista mensual
+          </button>
+          <button
+            type="button"
+            onClick={() => onAnalysisModeChange('weekly')}
+            className={`rounded px-3 py-2 text-sm font-medium transition ${analysisMode === 'weekly' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'}`}
+          >
+            Vista semanal
           </button>
           <button
             type="button"

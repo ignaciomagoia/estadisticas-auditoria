@@ -2,6 +2,8 @@ import { getAugust2026ShiftMembers } from '../config/august-2026-operator-shifts
 import { getJuly2026ShiftMembers } from '../config/july-2026-operator-shifts';
 import { OCTOBER_2026_OPERATOR_NAME_ALIASES } from '../config/october-2026-operator-name-aliases';
 import { getOctober2026ShiftMembers } from '../config/october-2026-operator-shifts';
+import { DECEMBER_2026_OPERATOR_NAME_ALIASES } from '../config/december-2026-operator-name-aliases';
+import { getDecember2026ShiftMembers } from '../config/december-2026-operator-shifts';
 import { NOVEMBER_2026_OPERATOR_NAME_ALIASES } from '../config/november-2026-operator-name-aliases';
 import { getNovember2026ShiftMembers } from '../config/november-2026-operator-shifts';
 import { SEPTEMBER_2026_OPERATOR_NAME_ALIASES } from '../config/september-2026-operator-name-aliases';
@@ -16,6 +18,7 @@ const isAugust2026 = (meta: DatasetMeta | null) => meta?.year === 2026 && meta.m
 const isSeptember2026 = (meta: DatasetMeta | null) => meta?.year === 2026 && meta.month === 9;
 const isOctober2026 = (meta: DatasetMeta | null) => meta?.year === 2026 && meta.month === 10;
 const isNovember2026 = (meta: DatasetMeta | null) => meta?.year === 2026 && meta.month === 11;
+const isDecember2026 = (meta: DatasetMeta | null) => meta?.year === 2026 && meta.month === 12;
 
 const toDisplayNameFromNormalizedKey = (normalizedName: string) =>
   normalizedName
@@ -30,6 +33,7 @@ const getPeriodMembers = (meta: DatasetMeta | null) => {
   if (isSeptember2026(meta)) return getSeptember2026ShiftMembers();
   if (isOctober2026(meta)) return getOctober2026ShiftMembers();
   if (isNovember2026(meta)) return getNovember2026ShiftMembers();
+  if (isDecember2026(meta)) return getDecember2026ShiftMembers();
   return [];
 };
 
@@ -39,6 +43,9 @@ const getPeriodAliases = (meta: DatasetMeta | null) => {
   }
   if (isNovember2026(meta)) {
     return { ...OPERATOR_NAME_ALIASES, ...NOVEMBER_2026_OPERATOR_NAME_ALIASES };
+  }
+  if (isDecember2026(meta)) {
+    return { ...OPERATOR_NAME_ALIASES, ...NOVEMBER_2026_OPERATOR_NAME_ALIASES, ...DECEMBER_2026_OPERATOR_NAME_ALIASES };
   }
   if (isSeptember2026(meta)) return { ...OPERATOR_NAME_ALIASES, ...SEPTEMBER_2026_OPERATOR_NAME_ALIASES };
   return OPERATOR_NAME_ALIASES;
