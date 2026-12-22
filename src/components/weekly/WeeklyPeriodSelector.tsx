@@ -20,7 +20,7 @@ export const WeeklyPeriodSelector = ({ weeks, selectedWeekId, onChange }: Weekly
             <CalendarRange size={19} className="text-sky-700" />
             <h2 className="text-base font-semibold">Vista semanal</h2>
           </div>
-          <p className="mt-1 text-sm text-slate-500">Las semanas se agrupan de lunes a domingo con los registros disponibles en el Excel del mes.</p>
+          <p className="mt-1 text-sm text-slate-500">Las semanas se agrupan de viernes a jueves con los registros disponibles en el Excel del mes.</p>
         </div>
         <label className="flex w-full flex-col gap-1 text-sm font-medium text-slate-700 md:w-[26rem]">
           Semana
